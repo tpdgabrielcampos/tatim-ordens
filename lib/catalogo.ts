@@ -53,6 +53,7 @@ export const CATALOGO: NoCatalogo[] = [
       { nome: "Definitivo zircônia" },
     ],
   },
+  { nome: "Prótese total digital", descricao: "Marca a arcada completa" },
   {
     nome: "Planejamento de implante",
     filhos: [{ nome: "Guiado" }, { nome: "Orientado" }],
@@ -100,7 +101,7 @@ export function ehPontico(caminho: string[]): boolean {
 
 /** Prótese (PSI/PSD) e Ajuste de cor pedem a cor final — menos o pôntico. */
 export function pedeCor(caminho: string[]): boolean {
-  if (caminho[0] === "Ajuste de cor") return true;
+  if (caminho[0] === "Ajuste de cor" || caminho[0] === "Prótese total digital") return true;
   return (caminho[0] === "PSI" || caminho[0] === "PSD") && !ehPontico(caminho);
 }
 
@@ -118,7 +119,7 @@ export function todasAsFolhas(nivel: NoCatalogo[] = CATALOGO, prefixo: string[] 
 /** Como o serviço é feito: por dente (elemento), por arcada ou por meia arcada (lado). */
 export type Unidade = "elemento" | "arcada" | "meia arcada";
 
-const POR_ARCADA = new Set(["Protocolo", "Placa miorelaxante", "Impressão de modelo", "Impressão de biomodelo"]);
+const POR_ARCADA = new Set(["Protocolo", "Prótese total digital", "Placa miorelaxante", "Impressão de modelo", "Impressão de biomodelo"]);
 
 export function unidadeDoServico(caminho: string[]): Unidade {
   if (caminho[0] === "Design CAD") {
