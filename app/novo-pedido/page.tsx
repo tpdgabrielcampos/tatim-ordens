@@ -60,6 +60,8 @@ const CLASSE_INPUT = "gc-input";
 
 export default function NovoPedidoPage() {
   const [estado, setEstado] = useState<EstadoEnvio>("idle");
+  // Fotos que não subiram (a OS foi salva mesmo assim).
+  const [fotosFalharam, setFotosFalharam] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [fotos, setFotos] = useState<File[]>([]);
   const [marcacoes, setMarcacoes] = useState<Marcacoes>({});
@@ -209,13 +211,28 @@ export default function NovoPedidoPage() {
       if (erroPedido) throw erroPedido;
 
       // Upload das fotos (se houver) uma vez só, ligadas a todos os serviços da OS.
+      // A OS já está salva: se uma foto falhar, NÃO mostramos erro de envio
+      // (senão o dentista manda de novo e a OS duplica) — só avisamos da foto.
+      let falhas = 0;
       for (const foto of fotos) {
-        const caminho = `${osId}/${Date.now()}-${foto.name}`;
+        // O Supabase recusa nomes com acento/símbolos (ex.: "Captura de Tela às 10.30.png").
+        const nomeSeguro =
+          foto.name
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^A-Za-z0-9._-]+/g, "_")
+            .replace(/_+/g, "_")
+            .slice(-80) || "foto.jpg";
+        const caminho = `${osId}/${Date.now()}-${nomeSeguro}`;
         const { error: erroUpload } = await supabaseBrowser.storage
           .from("pedido-fotos")
-          .upload(caminho, foto);
+          .upload(caminho, foto, { contentType: foto.type || undefined });
 
-        if (erroUpload) throw erroUpload;
+        if (erroUpload) {
+          console.error("Falha ao enviar foto:", erroUpload);
+          falhas += 1;
+          continue;
+        }
 
         const { data: urlPublica } = supabaseBrowser.storage
           .from("pedido-fotos")
@@ -244,6 +261,7 @@ export default function NovoPedidoPage() {
         }).catch((e) => console.error("Falha ao enviar para a planilha:", e));
       }
 
+      setFotosFalharam(falhas);
       setEstado("sucesso");
       form.reset();
       setMarcacoes({});
@@ -291,6 +309,11 @@ export default function NovoPedidoPage() {
             Recebemos os dados do caso. Vamos conferir os arquivos do paciente
             no DS Core e retornar assim que o trabalho for aceito.
           </p>
+          {fotosFalharam > 0 && (
+            <p className="rounded-lg bg-amber-100 px-4 py-3 text-sm text-amber-800">
+              A OS foi recebida, mas {fotosFalharam === 1 ? "1 foto não subiu" : `${fotosFalharam} fotos não subiram`}. Não precisa enviar a OS de novo — mande a foto pelo WhatsApp do laboratório.
+            </p>
+          )}
           <button
             onClick={() => setEstado("idle")}
             className="mt-4 rounded-lg bg-navy px-5 py-2.5 font-medium text-white hover:bg-navy/90"
